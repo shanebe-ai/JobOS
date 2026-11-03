@@ -29,7 +29,7 @@ const STORAGE_KEYS = {
     STAR_STORIES: 'job_os_star_stories',
 };
 
-// Per-user namespace — set at login, kept for the session
+// Per-user namespace, set at login and kept for the session
 let _userId = 'anon';
 const pKey = (k: string) => `${k}__${_userId}`;
 
@@ -39,7 +39,7 @@ export interface PersistedStreakData {
     bestStreakDate: string;
 }
 
-// Generic helper to get/set — all keys are namespaced per user
+// Raw list access. All keys are namespaced per user.
 const get = <T>(key: string): T[] => {
     const data = localStorage.getItem(pKey(key));
     return data ? JSON.parse(data) : [];
@@ -49,100 +49,60 @@ const set = <T>(key: string, data: T[]) => {
     localStorage.setItem(pKey(key), JSON.stringify(data));
 };
 
+// Every entity list works the same way: read the whole list, upsert by id,
+// filter by id to delete. One helper instead of nine copies of that pattern.
+const collection = <T extends { id: string }>(key: string) => ({
+    all: () => get<T>(key),
+    save: (item: T) => {
+        const items = get<T>(key);
+        const index = items.findIndex(i => i.id === item.id);
+        if (index >= 0) items[index] = item;
+        else items.push(item);
+        set(key, items);
+    },
+    remove: (id: string) => set(key, get<T>(key).filter(i => i.id !== id)),
+});
+
+const jobs = collection<Job>(STORAGE_KEYS.JOBS);
+const applications = collection<Application>(STORAGE_KEYS.APPLICATIONS);
+const people = collection<Person>(STORAGE_KEYS.PEOPLE);
+const actions = collection<Action>(STORAGE_KEYS.ACTIONS);
+const engagements = collection<Engagement>(STORAGE_KEYS.ENGAGEMENTS);
+const artifacts = collection<Artifact>(STORAGE_KEYS.ARTIFACTS);
+const suggestions = collection<Suggestion>(STORAGE_KEYS.SUGGESTIONS);
+const starStories = collection<StarStory>(STORAGE_KEYS.STAR_STORIES);
+
 export const StorageService = {
-    // Jobs
-    getJobs: () => get<Job>(STORAGE_KEYS.JOBS),
-    saveJob: (job: Job) => {
-        const jobs = get<Job>(STORAGE_KEYS.JOBS);
-        const index = jobs.findIndex((j) => j.id === job.id);
-        if (index >= 0) jobs[index] = job;
-        else jobs.push(job);
-        set(STORAGE_KEYS.JOBS, jobs);
-    },
+    // Jobs. Deleting a job also deletes its application, or the board
+    // ends up pointing at jobs that no longer exist.
+    getJobs: jobs.all,
+    saveJob: jobs.save,
     deleteJob: (id: string) => {
-        // Delete the job
-        const jobs = get<Job>(STORAGE_KEYS.JOBS).filter(j => j.id !== id);
-        set(STORAGE_KEYS.JOBS, jobs);
-
-        // Cascade delete: Remove associated application
-        const apps = get<Application>(STORAGE_KEYS.APPLICATIONS).filter(a => a.jobId !== id);
-        set(STORAGE_KEYS.APPLICATIONS, apps);
+        jobs.remove(id);
+        set(STORAGE_KEYS.APPLICATIONS,
+            get<Application>(STORAGE_KEYS.APPLICATIONS).filter(a => a.jobId !== id));
     },
 
-    // Applications
-    getApplications: () => get<Application>(STORAGE_KEYS.APPLICATIONS),
-    saveApplication: (app: Application) => {
-        const apps = get<Application>(STORAGE_KEYS.APPLICATIONS);
-        const index = apps.findIndex((a) => a.id === app.id);
-        if (index >= 0) apps[index] = app;
-        else apps.push(app);
-        set(STORAGE_KEYS.APPLICATIONS, apps);
-    },
+    getApplications: applications.all,
+    saveApplication: applications.save,
 
-    // People
-    getPeople: () => get<Person>(STORAGE_KEYS.PEOPLE),
-    savePerson: (person: Person) => {
-        const people = get<Person>(STORAGE_KEYS.PEOPLE);
-        const index = people.findIndex(p => p.id === person.id);
-        if (index >= 0) people[index] = person;
-        else people.push(person);
-        set(STORAGE_KEYS.PEOPLE, people);
-    },
-    deletePerson: (id: string) => {
-        const people = get<Person>(STORAGE_KEYS.PEOPLE).filter(p => p.id !== id);
-        set(STORAGE_KEYS.PEOPLE, people);
-    },
+    getPeople: people.all,
+    savePerson: people.save,
+    deletePerson: people.remove,
 
-    // Actions
-    getActions: () => get<Action>(STORAGE_KEYS.ACTIONS),
-    saveAction: (action: Action) => {
-        const actions = get<Action>(STORAGE_KEYS.ACTIONS);
-        const index = actions.findIndex(a => a.id === action.id);
-        if (index >= 0) actions[index] = action;
-        else actions.push(action);
-        set(STORAGE_KEYS.ACTIONS, actions);
-    },
+    getActions: actions.all,
+    saveAction: actions.save,
 
-    // Engagements
-    getEngagements: () => get<Engagement>(STORAGE_KEYS.ENGAGEMENTS),
-    saveEngagement: (engagement: Engagement) => {
-        const engagements = get<Engagement>(STORAGE_KEYS.ENGAGEMENTS);
-        const index = engagements.findIndex(e => e.id === engagement.id);
-        if (index >= 0) engagements[index] = engagement;
-        else engagements.push(engagement);
-        set(STORAGE_KEYS.ENGAGEMENTS, engagements);
-    },
+    getEngagements: engagements.all,
+    saveEngagement: engagements.save,
 
-    // Artifacts
-    getArtifacts: () => get<Artifact>(STORAGE_KEYS.ARTIFACTS),
-    saveArtifact: (artifact: Artifact) => {
-        const artifacts = StorageService.getArtifacts();
-        const index = artifacts.findIndex(a => a.id === artifact.id);
-        if (index >= 0) {
-            artifacts[index] = artifact;
-        } else {
-            artifacts.push(artifact);
-        }
-        localStorage.setItem(pKey(STORAGE_KEYS.ARTIFACTS), JSON.stringify(artifacts));
-    },
-    deleteArtifact: (id: string) => {
-        const artifacts = get<Artifact>(STORAGE_KEYS.ARTIFACTS).filter(a => a.id !== id);
-        set(STORAGE_KEYS.ARTIFACTS, artifacts);
-    },
+    getArtifacts: artifacts.all,
+    saveArtifact: artifacts.save,
+    deleteArtifact: artifacts.remove,
 
-    // Suggestions
-    getSuggestions: () => get<Suggestion>(STORAGE_KEYS.SUGGESTIONS),
-    saveSuggestion: (suggestion: Suggestion) => {
-        const suggestions = get<Suggestion>(STORAGE_KEYS.SUGGESTIONS);
-        const index = suggestions.findIndex(s => s.id === suggestion.id);
-        if (index >= 0) suggestions[index] = suggestion;
-        else suggestions.push(suggestion);
-        set(STORAGE_KEYS.SUGGESTIONS, suggestions);
-    },
-    deleteSuggestion: (id: string) => {
-        const suggestions = get<Suggestion>(STORAGE_KEYS.SUGGESTIONS).filter(s => s.id !== id);
-        set(STORAGE_KEYS.SUGGESTIONS, suggestions);
-    },
+    getSuggestions: suggestions.all,
+    saveSuggestion: suggestions.save,
+    deleteSuggestion: suggestions.remove,
 
     // Streak Data
     getStreakData: (): PersistedStreakData => {
@@ -159,9 +119,9 @@ export const StorageService = {
 
     initialize: (force: boolean = false) => {
         // 1. Cleanup Orphans: Remove applications that point to non-existent jobs
-        const jobs = get<Job>(STORAGE_KEYS.JOBS);
+        const currentJobs = get<Job>(STORAGE_KEYS.JOBS);
         const apps = get<Application>(STORAGE_KEYS.APPLICATIONS);
-        const jobIds = new Set(jobs.map(j => j.id));
+        const jobIds = new Set(currentJobs.map(j => j.id));
 
         const validApps = apps.filter(a => jobIds.has(a.jobId));
         if (validApps.length !== apps.length) {
@@ -323,7 +283,7 @@ export const StorageService = {
         localStorage.setItem(pKey(STORAGE_KEYS.USER_PROFILE), JSON.stringify(profile));
     },
 
-    // Reset — clears only current user's data, not global settings
+    // Reset. Clears only the current user's data, not global settings.
     clearAll: () => {
         // Set all lists to empty arrays so initialize() sees "data exists" and doesn't re-seed
         set(STORAGE_KEYS.JOBS, []);
@@ -374,7 +334,7 @@ export const StorageService = {
         }
     },
 
-    // Company Research
+    // Company Research. One record per job, keyed by jobId rather than id.
     getCompanyResearch: (jobId: string): CompanyResearchData | null => {
         const all = get<CompanyResearchData>(STORAGE_KEYS.COMPANY_RESEARCH);
         return all.find(r => r.jobId === jobId) || null;
@@ -389,19 +349,10 @@ export const StorageService = {
 
     // STAR Stories
     getStarStories: (jobId: string): StarStory[] => {
-        return get<StarStory>(STORAGE_KEYS.STAR_STORIES).filter(s => s.jobId === jobId);
+        return starStories.all().filter(s => s.jobId === jobId);
     },
-    saveStarStory: (story: StarStory) => {
-        const all = get<StarStory>(STORAGE_KEYS.STAR_STORIES);
-        const idx = all.findIndex(s => s.id === story.id);
-        if (idx >= 0) all[idx] = story;
-        else all.push(story);
-        set(STORAGE_KEYS.STAR_STORIES, all);
-    },
-    deleteStarStory: (id: string) => {
-        const all = get<StarStory>(STORAGE_KEYS.STAR_STORIES).filter(s => s.id !== id);
-        set(STORAGE_KEYS.STAR_STORIES, all);
-    },
+    saveStarStory: starStories.save,
+    deleteStarStory: starStories.remove,
 
     // Settings (API Keys, etc)
     getSettings: () => {

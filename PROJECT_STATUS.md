@@ -1,19 +1,21 @@
 # Project Status
 
-> **Core Philosophy:** Finding a job is a job. JobOS is the workspace for that job.
+> Finding a job is a job. JobOS is the workspace I run mine out of.
 
-## 🟢 Current Status: Beta 3.0
+## Current status: Beta 3.0
 
-### Key Features Shipped
+Sign in, the extension and the AI pieces are all in and working, and I use it every day. What follows is what shipped, what is next, and the technical notes I keep so I do not have to work them out again later.
 
-- **Google Sign-In**: Secure OAuth login via Google Identity Services. All per-user data (jobs, contacts, streak, profile) is namespaced in localStorage by Google account ID. Unauthenticated users see a branded login page.
-- **LinkedIn for JobOS Chrome Extension v2**: Renamed from "JobOS LinkedIn Scraper". Now handles two modes:
-  - Job postings → "Save to JobOS" button
-  - Own profile page → "Save Profile to JobOS" button (AI-parses raw text via letsmcp)
-- **My Profile**: User-managed profile card with LinkedIn import via AI parsing
-- **My Routine**: Daily habit tracker with streak gamification
-- **Daily Dashboard**: Command center with pipeline pulse and daily goals
-- **AI Copilot** (via letsmcp): Magic Paste, Email Drafter, Resume Analyst, Profile Parser
+### Shipped
+
+* **Google Sign-In**: OAuth login via Google Identity Services. All per user data (jobs, contacts, streak, profile) is namespaced in localStorage by Google account ID. If you are not signed in you see a branded login page and nothing else.
+* **LinkedIn for JobOS Chrome Extension v2**: renamed from "JobOS LinkedIn Scraper". It works two ways now:
+  * Job postings get a "Save to JobOS" button
+  * Your own profile page gets a "Save Profile to JobOS" button, and letsmcp AI parses the raw text
+* **My Profile**: a profile card you manage yourself, with LinkedIn import via AI parsing
+* **My Routine**: daily habit tracker with a streak. The streak is the whole trick, at least on me
+* **Daily Dashboard**: pipeline pulse and daily goals, the page I open first
+* **AI Copilot** (via letsmcp): Magic Paste, Email Drafter, Resume Analyst, Profile Parser
 
 ## 🎯 Roadmap
 
